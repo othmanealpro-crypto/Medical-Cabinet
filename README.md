@@ -1,107 +1,113 @@
 # Medical Project
 
-Application web de gestion d'un cabinet medical construite avec une architecture microservices Spring Boot. Le projet propose un tableau de bord centralise pour piloter les patients, les medecins et les rendez-vous depuis une interface unique. Il illustre la conception d'un systeme distribue avec separation des responsabilites, communication inter-services, decouverte dynamique et persistance des donnees. L'objectif est de fournir une base evolutive pour digitaliser les operations quotidiennes d'un cabinet medical tout en gardant une architecture maintenable.
+Application de gestion de cabinet médical construite en **microservices Spring Boot / Spring Cloud** : patients, médecins et rendez-vous, pilotés depuis un tableau de bord web.
 
-## Description du projet
+Le projet montre la conception d'un système distribué : un service par domaine métier, découverte dynamique avec Eureka, configuration centralisée, point d'entrée unique avec Spring Cloud Gateway, communication entre services avec OpenFeign et WebClient, et persistance MySQL avec Spring Data JPA.
 
-Medical Project simule le fonctionnement d'un cabinet medical moderne : les utilisateurs peuvent consulter et creer des fiches patients, gerer les medecins et planifier les rendez-vous. L'interface communique avec une API Gateway, qui distribue les requetes vers les microservices concernes. Eureka assure la decouverte des services, Spring Cloud Config centralise la configuration et MySQL stocke les donnees metier. Cette organisation permet de faire evoluer chaque service independamment et de preparer l'application a une mise en production progressive.
+## Fonctionnalités
 
-## Fonctionnalites
-
-- Consultation et creation de patients
-- Gestion des medecins
-- Creation et consultation des rendez-vous
-- Tableau de bord web centralise
-- Communication entre services avec WebClient et OpenFeign
-- Decouverte des services avec Eureka
-- Configuration centralisee avec Spring Cloud Config
-- Persistance des donnees avec MySQL et Spring Data JPA
+- Création et consultation des patients
+- Gestion des médecins et de leur spécialité
+- Planification et consultation des rendez-vous, y compris par patient
+- Tableau de bord web (Thymeleaf) qui regroupe patients, médecins et rendez-vous
+- Découverte des services avec Eureka et routage automatique par la Gateway
+- Configuration centralisée avec Spring Cloud Config
 
 ## Architecture
 
 ```text
-                         +----------------------+
-                         |   Interface service  |
-                         |      Port 8083       |
-                         +----------+-----------+
-                                    |
-                         +----------v-----------+
-                         |     API Gateway      |
-                         |      Port 8080       |
-                         +----------+-----------+
-                                    |
-          +-------------------------+-------------------------+
-          |                         |                         |
- +--------v--------+       +--------v--------+       +--------v--------+
- | Patient service |       |  RDV service    |       | Eureka / Config |
- |    Port 8081    |       |    Port 8082    |       | 8761 / 8888     |
- +-----------------+       +-----------------+       +-----------------+
+                    ┌──────────────────────────┐
+                    │    interface-service     │  Tableau de bord web
+                    │        port 8083         │  (Thymeleaf + WebClient)
+                    └─────┬──────────────┬─────┘
+                          │              │
+             ┌────────────▼───┐      ┌───▼────────────┐
+             │ patient-service│─────►│   rdv-service  │
+             │    port 8081   │Feign │    port 8082   │
+             └────────────┬───┘      └───┬────────────┘
+                          │              │
+                          └──────┬───────┘
+                                 ▼
+                          MySQL · medicaldb
+
+   api-gateway (8080) : point d'entrée des APIs, routes créées à partir d'Eureka
+   eureka-server (8761) : annuaire des services
+   config-server (8888) : configuration centralisée (dépôt Git)
 ```
 
-## Services
+`patient-service` interroge `rdv-service` avec **OpenFeign** pour récupérer les rendez-vous d'un patient. Le tableau de bord appelle les deux services avec **WebClient**.
 
-| Module | Role | Port |
+## Modules
+
+| Module | Rôle | Port |
 | --- | --- | ---: |
-| `config-server` | Configuration centralisee | `8888` |
-| `eureka-server` | Discovery des services | `8761` |
-| `api-gateway` | Point d'entree des APIs | `8080` |
-| `patient-service` | Gestion des patients | `8081` |
-| `rdv-service` | Gestion des medecins et rendez-vous | `8082` |
-| `interface-service` | Dashboard web | `8083` |
-| `medical-model` | Entites partagees | - |
+| `config-server` | Configuration centralisée (Spring Cloud Config) | `8888` |
+| `eureka-server` | Annuaire et découverte des services | `8761` |
+| `api-gateway` | Point d'entrée unique, routage via Eureka | `8080` |
+| `patient-service` | API des patients | `8081` |
+| `rdv-service` | API des médecins et des rendez-vous | `8082` |
+| `interface-service` | Tableau de bord web | `8083` |
+| `medical-model` | Entités JPA partagées (`Patient`, `Medecin`, `RendezVous`) | – |
+
+## API REST
+
+| Méthode | Route | Service | Description |
+| --- | --- | --- | --- |
+| `GET` | `/patients` | patient-service | Liste des patients |
+| `GET` | `/patients/{id}` | patient-service | Détail d'un patient |
+| `POST` | `/patients` | patient-service | Création d'un patient |
+| `GET` | `/medecins` | rdv-service | Liste des médecins |
+| `GET` | `/medecins/{id}` | rdv-service | Détail d'un médecin |
+| `POST` | `/medecins` | rdv-service | Création d'un médecin |
+| `GET` | `/rdv` | rdv-service | Liste des rendez-vous |
+| `GET` | `/rdv/patient/{id}` | rdv-service | Rendez-vous d'un patient |
+| `POST` | `/rdv` | rdv-service | Création d'un rendez-vous |
+
+Via la Gateway, chaque route est préfixée par le nom du service, par exemple `http://localhost:8080/patient-service/patients`.
+
+## Modèle de données
+
+- **Patient** : nom, prénom, CIN, téléphone, email
+- **Médecin** : nom, prénom, profession
+- **RendezVous** : patient, médecin, date, symptômes
 
 ## Technologies
 
-- Java 17+
-- Spring Boot
-- Spring Cloud Gateway
-- Spring Cloud Config
-- Netflix Eureka
-- Spring Data JPA
-- OpenFeign et WebClient
-- MySQL
-- Maven
-- Thymeleaf
+Java 17 · Spring Boot · Spring Cloud Gateway · Spring Cloud Config · Netflix Eureka · OpenFeign · WebClient · Spring Data JPA · MySQL · Thymeleaf · Lombok · Maven
 
-## Prerequis
+## Lancement en local
 
-- JDK 17 ou version ulterieure
-- Maven 3.8+
-- MySQL 8+
-- Un depot de configuration accessible par `config-server`
+**Prérequis** : JDK 17+, Maven 3.8+, MySQL 8+.
 
-## Configuration MySQL
+1. Créer la base de données :
 
-Creer une base de donnees nommee `medicaldb`, puis verifier les identifiants dans les fichiers `application.properties` des services `patient-service`, `rdv-service` et `interface-service`.
+   ```sql
+   CREATE DATABASE medicaldb;
+   ```
 
-```sql
-CREATE DATABASE medicaldb;
-```
+2. Adapter les identifiants MySQL dans les `application.properties` de `patient-service`, `rdv-service` et `interface-service`. En dehors d'une démo locale, passer plutôt par des variables d'environnement.
 
-Pour un environnement partage ou de production, remplacer les identifiants de demonstration par des variables d'environnement ou une configuration externe.
+3. Compiler depuis la racine :
 
-## Lancement
+   ```bash
+   mvn clean install
+   ```
 
-Depuis la racine du projet :
+4. Démarrer les modules dans cet ordre, chacun avec `mvn spring-boot:run` dans son dossier :
+   1. `config-server`
+   2. `eureka-server`
+   3. `patient-service` et `rdv-service`
+   4. `api-gateway`
+   5. `interface-service`
 
-```bash
-mvn clean install
-```
-
-Demarrer les modules dans cet ordre :
-
-1. `config-server`
-2. `eureka-server`
-3. `patient-service` et `rdv-service`
-4. `api-gateway`
-5. `interface-service`
-
-Le dashboard est ensuite disponible sur `http://localhost:8083/dashboard`.
+5. Ouvrir :
+   - le tableau de bord : `http://localhost:8083/dashboard`
+   - la console Eureka : `http://localhost:8761`
 
 ## Structure
 
 ```text
-medical-project-initializr/
+Medical-Project/
 ├── api-gateway/
 ├── config-server/
 ├── eureka-server/
@@ -114,4 +120,4 @@ medical-project-initializr/
 
 ## Auteur
 
-Othmane Al Amrani - [GitHub](https://github.com/othmanealpro-crypto)
+Othmane Al Amrani · [GitHub](https://github.com/othmanealpro-crypto) · [Portfolio](https://othmanealpro-crypto.github.io/OAPortfolio/)
